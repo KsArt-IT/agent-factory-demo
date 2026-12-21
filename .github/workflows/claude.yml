@@ -19,10 +19,11 @@ jobs:
       (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # GITHUB_TOKEN stays read-only: Claude writes with the Claude GitHub App token (via id-token)
     permissions:
-      contents: write
-      pull-requests: write
-      issues: write
+      contents: read
+      pull-requests: read
+      issues: read
       id-token: write
       actions: read # Required for Claude to read CI results on PRs
     steps:
@@ -37,6 +38,9 @@ jobs:
         with:
           # Claude subscription token from `claude setup-token` (uses plan limits, not API billing)
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Let Claude read CI results on PRs
+          additional_permissions: |
+            actions: read
           # Cap one run so a single mention cannot burn the plan limit
           claude_args: |
             --max-turns 15
