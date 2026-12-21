@@ -29,6 +29,12 @@ export function createStore() {
       return todos.length < before;
     },
 
+    clearCompleted() {
+      const before = todos.length;
+      todos = todos.filter((t) => !t.done);
+      return before - todos.length;
+    },
+
     list(filter = 'all') {
       if (!FILTERS.includes(filter)) {
         throw new Error(`Unknown filter: ${filter}`);

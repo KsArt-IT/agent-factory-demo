@@ -1,0 +1,67 @@
+name: Agent approver
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+jobs:
+  verdict:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: agent-approver-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    # Claude only reads: it cannot approve anything from this job
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+    outputs:
+      result: ${{ steps.claude.outputs.structured_output }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            You are the approver station of an agent factory. Review the changes of this pull request:
+            run `git diff HEAD~1 HEAD` (the checkout is the PR merge commit; its first parent is the base branch).
+            Judge correctness and risk against CLAUDE.md. Do not change any files.
+            verdict "approve" only if the change is correct and complete; risk "low" only if it cannot break users.
+          claude_args: |
+            --max-turns 10
+            --allowedTools "Read,Grep,Glob,Bash(git diff:*)"
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["approve","changes"]},"risk":{"type":"string","enum":["low","high"]},"reasons":{"type":"array","items":{"type":"string"}}},"required":["verdict","risk","reasons"]}'
+
+  approve:
+    needs: verdict
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # No Claude here: plain script, approves only by the rule
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Approve only by the rule
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RESULT: ${{ needs.verdict.outputs.result }}
+        run: |
+          if [ -z "$RESULT" ]; then RESULT='{}'; fi
+          verdict=$(echo "$RESULT" | jq -r '.verdict // "none"')
+          risk=$(echo "$RESULT" | jq -r '.risk // "none"')
+          reasons=$(echo "$RESULT" | jq -r '(.reasons // []) | map("- " + .) | join("\n")')
+          outside=$(gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only | grep -v -E '^(test/|docs/|README\.md$)' || true)
+          if [ "$verdict" = "approve" ] && [ "$risk" = "low" ] && [ -z "$outside" ]; then
+            gh pr review "$PR" --repo "$GITHUB_REPOSITORY" --approve --body "Approved by rule: verdict=approve, risk=low, only test/, docs/, README.md changed."
+          else
+            printf 'Needs a human: verdict=%s, risk=%s.\nFiles outside test/, docs/, README.md:\n%s\n\nReasons:\n%s\n' "$verdict" "$risk" "${outside:-none}" "$reasons" > body.md
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file body.md
+          fi

@@ -61,3 +61,25 @@ test('POST with blank title is 400', async () => {
   assert.equal(res.status, 400);
   assert.deepEqual(await res.json(), { error: 'Title is required' });
 });
+
+test('DELETE /api/todos/completed removes done todos', async () => {
+  const post = (title) => fetch(`${base}/api/todos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title }),
+  }).then((r) => r.json());
+  await fetch(`${base}/api/todos/completed`, { method: 'DELETE' });
+  const a = await post('Done one');
+  await post('Still active');
+  await fetch(`${base}/api/todos/${a.id}`, { method: 'PATCH' });
+
+  const res = await fetch(`${base}/api/todos/completed`, { method: 'DELETE' });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { removed: 1 });
+
+  const again = await fetch(`${base}/api/todos/completed`, { method: 'DELETE' });
+  assert.equal(again.status, 200);
+  assert.deepEqual(await again.json(), { removed: 0 });
+  const body = await (await fetch(`${base}/api/todos`)).json();
+  assert.ok(body.todos.some((t) => t.title === 'Still active'));
+});
