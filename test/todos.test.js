@@ -47,3 +47,11 @@ test('clearCompleted removes done todos and returns their count', () => {
   assert.deepEqual(store.list().map((t) => t.title), ['Buy milk']);
   assert.equal(store.clearCompleted(), 0);
 });
+
+test('activeCount ignores completed todos', () => {
+  const store = createStore();
+  const milk = store.add('Buy milk');
+  store.add('Buy bread');
+  store.toggle(milk.id);
+  assert.equal(store.activeCount(), 1);
+});
