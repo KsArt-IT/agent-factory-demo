@@ -40,6 +40,10 @@ export function createApp(store = createStore()) {
         }
       }
 
+      if (req.method === 'DELETE' && url.pathname === '/api/todos/completed') {
+        return send(res, 200, { removed: store.clearCompleted() });
+      }
+
       if (match) {
         const id = Number(match[1]);
         if (req.method === 'PATCH') {

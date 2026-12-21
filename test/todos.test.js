@@ -35,3 +35,15 @@ test('list filters by status', () => {
   assert.equal(store.list('all').length, 2);
   assert.throws(() => store.list('done'), /Unknown filter: done/);
 });
+
+test('clearCompleted removes done todos and returns their count', () => {
+  const store = createStore();
+  store.add('Buy milk');
+  const bread = store.add('Buy bread');
+  const eggs = store.add('Buy eggs');
+  store.toggle(bread.id);
+  store.toggle(eggs.id);
+  assert.equal(store.clearCompleted(), 2);
+  assert.deepEqual(store.list().map((t) => t.title), ['Buy milk']);
+  assert.equal(store.clearCompleted(), 0);
+});
