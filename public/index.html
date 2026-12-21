@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Todos</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+    li { display: flex; gap: .5rem; align-items: center; padding: .25rem 0; }
+    li.done span { text-decoration: line-through; color: #777; }
+    nav { display: flex; gap: .5rem; margin: 1rem 0; }
+    nav button[aria-pressed="true"] { font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Todos</h1>
+  <form id="new-todo">
+    <label for="title">New todo</label>
+    <input id="title" name="title" autocomplete="off">
+    <button>Add</button>
+  </form>
+  <nav aria-label="Filter">
+    <button data-filter="all" aria-pressed="true">All</button>
+    <button data-filter="active" aria-pressed="false">Active</button>
+    <button data-filter="completed" aria-pressed="false">Completed</button>
+  </nav>
+  <ul id="list"></ul>
+  <p id="count"></p>
+
+  <script type="module">
+    let filter = 'all';
+    const list = document.querySelector('#list');
+    const count = document.querySelector('#count');
+
+    async function render() {
+      const res = await fetch(`/api/todos?filter=${filter}`);
+      const { todos, active } = await res.json();
+      list.replaceChildren(...todos.map((todo) => {
+        const li = document.createElement('li');
+        li.className = todo.done ? 'done' : '';
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = todo.done;
+        box.ariaLabel = `Toggle ${todo.title}`;
+        box.onchange = async () => { await fetch(`/api/todos/${todo.id}`, { method: 'PATCH' }); render(); };
+        const title = document.createElement('span');
+        title.textContent = todo.title;
+        const del = document.createElement('button');
+        del.textContent = 'Delete';
+        del.ariaLabel = `Delete ${todo.title}`;
+        del.onclick = async () => { await fetch(`/api/todos/${todo.id}`, { method: 'DELETE' }); render(); };
+        li.append(box, title, del);
+        return li;
+      }));
+      count.textContent = `${active} item${active === 1 ? '' : 's'} left`;
+    }
+
+    document.querySelector('#new-todo').onsubmit = async (event) => {
+      event.preventDefault();
+      const input = document.querySelector('#title');
+      await fetch('/api/todos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: input.value }),
+      });
+      input.value = '';
+      render();
+    };
+
+    document.querySelectorAll('nav button').forEach((button) => {
+      button.onclick = () => {
+        filter = button.dataset.filter;
+        document.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+        render();
+      };
+    });
+
+    render();
+  </script>
+</body>
+</html>

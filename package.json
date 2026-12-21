@@ -1,0 +1,15 @@
+{
+  "name": "agent-factory-demo",
+  "version": "1.0.0",
+  "description": "Tiny todo app on Node.js without dependencies: a playground for an AI agent factory on GitHub",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "license": "MIT"
+}
