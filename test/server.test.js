@@ -52,6 +52,16 @@ test('GET / serves the page', async () => {
   assert.match(await res.text(), /<h1>Todos<\/h1>/);
 });
 
+test('POST with blank title is 400', async () => {
+  const res = await fetch(`${base}/api/todos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: '   ' }),
+  });
+  assert.equal(res.status, 400);
+  assert.deepEqual(await res.json(), { error: 'Title is required' });
+});
+
 test('DELETE /api/todos/completed removes done todos', async () => {
   const post = (title) => fetch(`${base}/api/todos`, {
     method: 'POST',

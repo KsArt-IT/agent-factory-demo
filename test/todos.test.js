@@ -36,6 +36,19 @@ test('list filters by status', () => {
   assert.throws(() => store.list('done'), /Unknown filter: done/);
 });
 
+test('add rejects empty or whitespace-only title', () => {
+  const store = createStore();
+  for (const bad of ['', '   ', undefined, null, 5]) {
+    assert.throws(() => store.add(bad), { message: 'Title is required' });
+  }
+  assert.equal(store.list().length, 0);
+});
+
+test('add trims the title', () => {
+  const store = createStore();
+  assert.equal(store.add('  Buy milk  ').title, 'Buy milk');
+});
+
 test('clearCompleted removes done todos and returns their count', () => {
   const store = createStore();
   store.add('Buy milk');

@@ -8,7 +8,10 @@ export function createStore() {
 
   return {
     add(title) {
-      const todo = { id: nextId++, title, done: false };
+      if (typeof title !== 'string' || !title.trim()) {
+        throw new Error('Title is required');
+      }
+      const todo = { id: nextId++, title: title.trim(), done: false };
       todos.push(todo);
       return todo;
     },
